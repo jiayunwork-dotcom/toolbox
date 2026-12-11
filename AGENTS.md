@@ -186,7 +186,7 @@ Routes follow TanStack Router file-based conventions:
 - Keep tool imports lazy and update the engine manifest when adding a tool or changing its dependencies
 - All WASM packages are excluded from Vite's `optimizeDeps` pre-bundling
 - COOP/COEP headers required for SharedArrayBuffer support (needed by FFmpeg multi-threading)
-- Source maps enabled for production debugging
+- Source maps are build-only: the Sentry plugin uploads them during the build, `vite-plugin-sourcemap-cleanup.ts` keeps them (and stray map references) out of `dist`, and the Worker rejects `.map` URLs with a non-cacheable 404
 - WASM files included via `assetsInclude: ['**/*.wasm']`
 - Web workers use ES module format
 

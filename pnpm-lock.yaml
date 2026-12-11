@@ -189,6 +189,9 @@ importers:
       jsqr:
         specifier: ^1.4.0
         version: 1.4.0
+      magic-string:
+        specifier: ^1.4.3
+        version: 1.4.3
       oxfmt:
         specifier: ^0.74.0
         version: 0.74.0

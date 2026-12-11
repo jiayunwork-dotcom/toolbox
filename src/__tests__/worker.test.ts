@@ -43,7 +43,6 @@ test.each([
 test.each([
   ['GET', '/assets/app-A1b2c3D4.js', 200, 'export {}'],
   ['HEAD', '/assets/app-A1b2c3D4.css', 200, null],
-  ['GET', '/assets/app-A1b2c3D4.js.map', 304, null],
   ['HEAD', '/assets/pdf-engines-A1b2c3D4/pdfjs/wasm/jbig2.wasm', 200, null],
 ])(
   'caches %s %s with status %i for a year',
@@ -68,5 +67,57 @@ test.each([
     )
     expect(response.headers.get('etag')).toBe('"current"')
     expect(await response.text()).toBe(body ?? '')
+  },
+)
+
+// The pre-privacy build published this app-shell map next to the script; the
+// local asset fixture still serves it with its old ETag and year-long cache.
+const legacyMapPath = '/assets/app-shell-A1b2c3D4.js.map'
+const legacyMap = JSON.stringify({
+  version: 3,
+  file: 'app-shell-A1b2c3D4.js',
+  sources: ['../../src/main.tsx'],
+  sourcesContent: ["import { createRoot } from 'react-dom/client'"],
+  names: [],
+  mappings: 'AAAA',
+})
+const legacyMapHeaders = {
+  'Cache-Control': 'public, max-age=31536000, immutable',
+  ETag: '"legacy-map"',
+}
+
+test.each([
+  ['GET', 200, true],
+  ['GET', 200, false],
+  ['GET', 304, true],
+  ['GET', 304, false],
+  ['GET', 404, true],
+  ['GET', 404, false],
+  ['HEAD', 200, true],
+  ['HEAD', 200, false],
+  ['HEAD', 304, true],
+  ['HEAD', 304, false],
+  ['HEAD', 404, true],
+  ['HEAD', 404, false],
+])(
+  'answers %s %s with a bare 404 when assets would say %i (old ETag sent: %s)',
+  async (method, assetStatus, sendOldETag) => {
+    const assetResponse = new Response(assetStatus === 200 ? legacyMap : null, {
+      status: assetStatus,
+      headers: legacyMapHeaders,
+    })
+    const fetchAsset = vi.fn().mockResolvedValue(assetResponse)
+    const response = await worker.fetch(
+      new Request(origin + legacyMapPath, {
+        method,
+        headers: sendOldETag ? { 'If-None-Match': '"legacy-map"' } : {},
+      }),
+      { ASSETS: { fetch: fetchAsset } },
+    )
+
+    expect(response.status).toBe(404)
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    expect(response.headers.get('etag')).toBeNull()
+    expect(await response.text()).toBe('')
   },
 )

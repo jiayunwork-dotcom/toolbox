@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite'
+import { relative, resolve } from 'node:path'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
@@ -8,6 +9,7 @@ import { pandocWasmPlugin } from './vite-plugin-pandoc-wasm.ts'
 import { wasmPreviewPlugin } from './vite-plugin-wasm-preview.ts'
 import { seoPagesPlugin } from './vite-plugin-seo-pages.ts'
 import { pdfAssetsPlugin } from './vite-plugin-pdf-assets.ts'
+import { sourcemapCleanupPlugin } from './vite-plugin-sourcemap-cleanup.ts'
 import { toolPrefetchPlugin } from './vite-plugin-tool-prefetch.ts'
 
 const appShellChunk = 'app-shell'
@@ -15,7 +17,10 @@ const appShellChunk = 'app-shell'
 export default defineConfig({
   build: {
     target: ['chrome135', 'safari26', 'firefox140'],
-    sourcemap: true,
+    // Maps stay build-only: Sentry receives them during the build and the
+    // cleanup plugin keeps them out of the published output. 'hidden' keeps
+    // map references out of the shipped JavaScript and CSS.
+    sourcemap: 'hidden',
     modulePreload: { polyfill: false },
     rolldownOptions: {
       output: {
@@ -65,7 +70,17 @@ export default defineConfig({
       org: 'happy-human',
       project: 'toolbox-react',
       telemetry: false,
+      sourcemaps: {
+        // Vite writes sources relative to each map; Sentry expects paths
+        // relative to the repository root so events resolve to repo files.
+        rewriteSources: (source, _map, context) =>
+          relative(
+            process.cwd(),
+            resolve(context?.mapDir ?? process.cwd(), source),
+          ),
+      },
     }),
+    sourcemapCleanupPlugin(),
   ],
   server: {
     headers: {

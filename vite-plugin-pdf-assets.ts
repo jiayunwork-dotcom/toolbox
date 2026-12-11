@@ -52,6 +52,17 @@ export function pdfAssetsPlugin(): Plugin {
   let buildDirectory: string
   const buildAssets = new Map<string, Buffer>()
 
+  // Vendored scripts can carry their packages' own sourcemap references.
+  // The maps are not published, so drop the dangling addresses.
+  const stripMapReferences = (name: string, source: Buffer): Buffer => {
+    if (!/\.m?js$/.test(name)) return source
+    const text = source.toString('utf8')
+    const cleaned = text
+      .replace(/\/\*# sourceMappingURL=[\s\S]*?\*\//g, '')
+      .replace(/\/\/# sourceMappingURL=[^\n]*/g, '')
+    return cleaned === text ? source : Buffer.from(cleaned, 'utf8')
+  }
+
   return {
     name: 'toolbox-pdf-engines',
     config(_config, { command }) {
@@ -63,7 +74,7 @@ export function pdfAssetsPlugin(): Plugin {
       for (const [pathname, file] of [...assets].sort(([left], [right]) =>
         left.localeCompare(right, 'en'),
       )) {
-        const source = readFileSync(file)
+        const source = stripMapReferences(pathname, readFileSync(file))
         const logicalName = pathname.slice(1)
         hash.update(logicalName).update('\0')
         hash.update(createHash('sha256').update(source).digest())

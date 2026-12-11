@@ -8,6 +8,10 @@
  * (scripts/compress-wasm.mjs). This worker intercepts those requests
  * and sets the correct Content-Encoding so browsers decompress them
  * transparently. All other requests are passed through unchanged.
+ *
+ * Source maps are build-only artifacts: the build uploads them to Sentry
+ * and never publishes them. Their URLs are rejected here as well, so a
+ * stale deploy or a client holding an old ETag still cannot read them.
  */
 
 import { categoryRedirects, toolPaths } from './lib/toolPaths.ts'
@@ -37,6 +41,16 @@ export default {
         url.pathname = canonical
         return Response.redirect(url, 301)
       }
+    }
+
+    // Source maps are uploaded to Sentry during the build and never
+    // published. Deny their URLs outright — without an ETag to revalidate
+    // and without caching — so old deploys cannot leak them either.
+    if (url.pathname.endsWith('.map')) {
+      return new Response(null, {
+        status: 404,
+        headers: { 'Cache-Control': 'no-store' },
+      })
     }
 
     const response = await env.ASSETS.fetch(request)
